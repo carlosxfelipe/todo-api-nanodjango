@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "django-cors-headers>=4.9.0",
+    "inertia-django>=2.0.0",
     "nanodjango>=0.18.0",
     "scalar-ninja>=0.7.1",
 ]

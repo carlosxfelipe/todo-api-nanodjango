@@ -34,10 +34,97 @@ def client() -> Client:
     return Client()
 
 
-def test_root_redirects_to_docs(client: Client):
-    resp = client.get("/")
-    assert resp.status_code == 302
-    assert resp["Location"] == "/docs"
+def test_root_renders_inertia_todos_page(client: Client):
+    html_resp = client.get("/")
+    assert html_resp.status_code == 200
+    body = html_resp.content.decode("utf-8")
+    assert 'data-page="app"' in body
+    assert "/static/build/assets/app-" in body
+    assert ".css" in body
+    assert ".js" in body
+
+    inertia_resp = client.get("/", HTTP_X_INERTIA="true")
+    assert inertia_resp.status_code == 200
+    assert inertia_resp["X-Inertia"] == "true"
+    page = inertia_resp.json()
+    assert page["component"] == "Todos/Index"
+    todos = page["props"]["todos"]
+    assert len(todos) == 3
+    assert todos[0]["title"] == "Deploy release v2.0"
+
+
+def test_inertia_web_todo_crud_and_validation(client: Client):
+    # Invalid payload sets Inertia session errors and redirects back
+    invalid_resp = client.post(
+        "/web/todos",
+        data=json.dumps({"title": "ab", "priority": "normal"}),
+        content_type="application/json",
+        HTTP_X_INERTIA="true",
+    )
+    assert invalid_resp.status_code == 302
+    assert invalid_resp["Location"] == "/"
+
+    error_page = client.get("/", HTTP_X_INERTIA="true").json()
+    assert error_page["props"]["errors"]["title"] == (
+        "Title must be at least 3 characters."
+    )
+
+    # Create via Inertia web route
+    create_resp = client.post(
+        "/web/todos",
+        data=json.dumps({"title": "Build Inertia UI", "priority": "high"}),
+        content_type="application/json",
+        HTTP_X_INERTIA="true",
+    )
+    assert create_resp.status_code == 302
+    assert create_resp["Location"] == "/"
+
+    after_create = client.get("/", HTTP_X_INERTIA="true").json()
+    assert after_create["flash"]["messages"] == [
+        {"level": "success", "message": "Task created."}
+    ]
+    created = next(
+        item
+        for item in after_create["props"]["todos"]
+        if item["title"] == "Build Inertia UI"
+    )
+    todo_id = created["id"]
+    assert created["priority"] == "high"
+    assert created["done"] is False
+
+    # Update via PATCH -> 303 See Other for Inertia
+    patch_resp = client.patch(
+        f"/web/todos/{todo_id}",
+        data=json.dumps({"done": True, "title": "Ship Inertia UI"}),
+        content_type="application/json",
+        HTTP_X_INERTIA="true",
+    )
+    assert patch_resp.status_code == 303
+    assert patch_resp["Location"] == "/"
+
+    after_patch = client.get("/", HTTP_X_INERTIA="true").json()
+    assert after_patch["flash"]["messages"] == [
+        {"level": "success", "message": "Task updated."}
+    ]
+    updated = next(
+        item for item in after_patch["props"]["todos"] if item["id"] == todo_id
+    )
+    assert updated["title"] == "Ship Inertia UI"
+    assert updated["done"] is True
+
+    # Delete via DELETE -> 303 See Other for Inertia
+    delete_resp = client.delete(
+        f"/web/todos/{todo_id}",
+        HTTP_X_INERTIA="true",
+    )
+    assert delete_resp.status_code == 303
+    assert delete_resp["Location"] == "/"
+
+    after_delete = client.get("/", HTTP_X_INERTIA="true").json()
+    assert after_delete["flash"]["messages"] == [
+        {"level": "success", "message": "Task deleted."}
+    ]
+    assert all(item["id"] != todo_id for item in after_delete["props"]["todos"])
 
 
 def test_scalar_docs_and_openapi(client: Client):

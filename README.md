@@ -1,106 +1,132 @@
-# Todo API — nanodjango + Django Ninja + Scalar + UV
+## Todo API (nanodjango)
 
-API de Todos em arquivo único (`app.py`) construída com **nanodjango**, **Django Ninja**, **Scalar**, **Django CORS Headers** e **UV** (Python 3.14).
+API REST e aplicação web de gerenciamento de tarefas (**Todo API**) em arquivo único ([`app.py`](app.py)), construída com **nanodjango**, **Django Ninja**, **Inertia.js (`inertia-django`) + React + Tailwind**, banco **SQLite** e documentação interativa via **Scalar** + **OpenAPI**.
+
+## Interface Web (Inertia + React) e Documentação (Scalar)
+
+- **Frontend Inertia + React + Tailwind**: servido diretamente na rota raiz `GET /` via [`inertia-django`](https://github.com/inertiajs/inertia-django) + template [`templates/app.html`](templates/app.html), utilizando os mesmos componentes UI e experiência dos projetos **Laravel for Go** e **Laravel for Rust**, com CSRF nativo do Django e notificações flash via `django.contrib.messages`.
+- **Pipeline Vite (dev e produção)**:
+  - Em desenvolvimento (`npm run dev`), o servidor Django carrega os módulos com HMR diretamente do Vite (`VITE_DEV_SERVER=http://127.0.0.1:5173`).
+  - Em produção ou execução direta (`npm run build` + `./run.sh`), [`app.py`](app.py) lê `static/build/manifest.json` e serve os assets estáticos compilados via Django/WhiteNoise.
+- **Documentação interativa com Scalar**: servida em `/docs` (`scalar-ninja`, layout `classic`) com especificação OpenAPI em `/openapi.json` gerada automaticamente pelo **Django Ninja**.
 
 ## Pré-requisitos
 
-É necessário ter o **UV** instalado na máquina. Caso ainda não tenha:
+- **Python** `>= 3.14` e **UV** ([astral.sh/uv](https://docs.astral.sh/uv/)):
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-## Estrutura
+- **Node.js** `^22.18.0 || ^24.11.0 || >=26.0.0` (para assets do frontend Inertia/Vite)
 
-- `app.py` — Aplicação single-file completa (configuração Django, model `Todo` com `@app.admin`, seed inicial via `post_migrate`, schemas Pydantic/Ninja, rotas `/todos`, `/health`, `/ping`, `/docs`, `/openapi.json` e redirect `/` → `/docs`).
-- `migrations/` — Migrações geradas pelo Django/nanodjango.
-- `tests/test_api.py` — Testes automatizados cobrindo todas as rotas, filtros, validações e códigos HTTP.
-- `run.sh` — Script para liberar a porta `3000` (se estiver ocupada) e subir o servidor.
-- `fmt.sh` — Script de formatação e lint (`ruff` e `shfmt`).
+## Como rodar após clonar
 
-## Como rodar
+1. **Configure as variáveis de ambiente** _(opcional; defaults já configurados para desenvolvimento local)_:
 
-1. Instale as dependências e crie o ambiente virtual com o UV:
+```bash
+cp .env.example .env
+```
+
+2. **Instale as dependências Python e crie o ambiente virtual**:
 
 ```bash
 uv sync
 ```
 
-2. Inicie o projeto com o script auxiliar (ele libera a porta `3000` caso esteja em uso e sobe o servidor):
+3. **Instale as dependências do frontend**:
 
 ```bash
+npm install
+```
+
+4. **Inicie a aplicação**:
+
+- **Modo desenvolvimento completo** (servidor `nanodjango` + Vite com hot-reload):
+
+```bash
+npm run dev
+```
+
+- **Apenas servidor HTTP/API** (compile os assets do frontend antes de acessar `/`):
+
+```bash
+npm run build
 ./run.sh
 ```
 
-> Na primeira execução em modo de desenvolvimento, o `nanodjango` aplica as migrações, popula os itens iniciais e cria automaticamente um superusuário para o `/admin/`.
+> Na primeira execução em modo de desenvolvimento, o `nanodjango` aplica as migrações, popula os 3 itens iniciais (`Update README badges`, `Review pull requests`, `Deploy release v2.0`) via `post_migrate` e cria automaticamente um superusuário para o `/admin/`.
 
-### Outras formas de executar
-
-Diretamente via Python:
+- **Modo produção (Gunicorn)**:
 
 ```bash
-uv run python app.py
-```
-
-Explicitamente pela CLI do `nanodjango`:
-
-```bash
-uv run nanodjango run app.py 0.0.0.0:3000
-```
-
-Em modo produção (Gunicorn):
-
-```bash
+npm run build
 uv run nanodjango serve app.py 0.0.0.0:3000
 ```
 
-## Endpoints
+Com a aplicação em execução:
 
-- `GET /` — Redireciona (`302`) para `/docs`
-- `GET /docs` — Documentação interativa **Scalar** (layout `classic`)
-- `GET /openapi.json` — Especificação OpenAPI
-- `GET /todos` — Lista todos (filtros opcionais: `?done=true|false` e `?priority=low|normal|high`)
-- `GET /todos/{id}` — Busca um todo por ID (`404` se não existir)
-- `POST /todos` — Cria um todo (`201`)
-- `PUT /todos/{id}` — Substitui um todo completo
-- `PATCH /todos/{id}` — Atualiza parcialmente um todo
-- `DELETE /todos/{id}` — Remove um todo (`204`)
-- `GET /health` — Status de saúde, uptime e versão do Python
-- `GET /ping` — Resposta `text/plain` (`pong`)
-- `GET /admin/` — Django Admin com o model `Todo` registrado
+- **Frontend (Inertia + React)**: `http://localhost:3000/`
+- **Documentação interativa (Scalar)**: `http://localhost:3000/docs`
+- **OpenAPI JSON**: `http://localhost:3000/openapi.json`
+- **Django Admin**: `http://localhost:3000/admin/`
 
-## Comandos úteis
+## Rotas disponíveis
 
-Rodar os testes:
+### Documentação (Scalar & OpenAPI)
+
+| Método | Rota            | Descrição                                      |
+| ------ | --------------- | ---------------------------------------------- |
+| `GET`  | `/docs`         | Interface interativa do Scalar                 |
+| `GET`  | `/openapi.json` | Especificação OpenAPI gerada pelo Django Ninja |
+
+### API REST
+
+| Método   | Rota               | Descrição                                                                           |
+| -------- | ------------------ | ----------------------------------------------------------------------------------- |
+| `GET`    | `/todos`           | Lista todos os itens (filtros opcionais: `done`, `priority`)                        |
+| `POST`   | `/todos`           | Cria um novo item (`title` ≥ 3 chars; `priority` opcional: `low`, `normal`, `high`) |
+| `GET`    | `/todos/{todo_id}` | Busca um item pelo ID (`404` se não existir)                                        |
+| `PUT`    | `/todos/{todo_id}` | Substitui um item completo (`title`, `priority`, `done`)                            |
+| `PATCH`  | `/todos/{todo_id}` | Atualiza parcialmente um item (`title`, `priority`, `done`)                         |
+| `DELETE` | `/todos/{todo_id}` | Remove um item (`204 No Content`)                                                   |
+
+### Web & Sistema
+
+| Método   | Rota                   | Descrição                                                       |
+| -------- | ---------------------- | --------------------------------------------------------------- |
+| `GET`    | `/`                    | Frontend do Todo App (Inertia + React + Tailwind)               |
+| `POST`   | `/web/todos`           | Cria uma tarefa via Inertia e redireciona com flash message     |
+| `PATCH`  | `/web/todos/{todo_id}` | Atualiza uma tarefa via Inertia e redireciona com flash message |
+| `DELETE` | `/web/todos/{todo_id}` | Remove uma tarefa via Inertia e redireciona com flash message   |
+| `GET`    | `/health`              | Health check da aplicação, uptime e versão do Python            |
+| `GET`    | `/ping`                | Resposta `text/plain` (`pong`)                                  |
+| `GET`    | `/admin/`              | Django Admin com o model `Todo` registrado                      |
+
+## Testes e verificação
 
 ```bash
 uv run pytest -v
-```
-
-Formatar e validar código e scripts:
-
-```bash
 ./fmt.sh
-```
-
-Checagem do Django:
-
-```bash
 uv run nanodjango manage app.py check
+npm run types:check
+npm run build
 ```
 
-Gerar e aplicar migrações manualmente:
+## Estrutura e comandos extras
+
+- [`app.py`](app.py) — Aplicação single-file completa (configuração Django + `inertia-django`, model `Todo`, seed inicial, schemas Django Ninja, rotas REST e views Inertia).
+- [`templates/app.html`](templates/app.html) — Layout raiz do Inertia com carregamento dinâmico de assets Vite.
+- [`resources/`](resources) — Código-fonte frontend (`resources/js/`, `resources/css/app.css`).
+- [`migrations/`](migrations) — Migrações geradas pelo Django/nanodjango.
+- [`tests/test_api.py`](tests/test_api.py) — Testes integrados cobrindo API REST, Inertia/CSRF/flash, Scalar e endpoints de sistema.
+- [`run.sh`](run.sh) — Libera a porta `3000` (se ocupada) e inicia o servidor.
+- [`fmt.sh`](fmt.sh) — Formatação e lint (`ruff` e `shfmt`).
+
+Comandos úteis do `nanodjango`:
 
 ```bash
 uv run nanodjango manage app.py makemigrations app
-```
-
-```bash
 uv run nanodjango manage app.py migrate
-```
-
-Converter o script único para um projeto Django completo:
-
-```bash
 uv run nanodjango convert app.py ./exported_site --name=todo_site
 ```

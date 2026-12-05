@@ -1,35 +1,19 @@
 # Python
+/.venv
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-.venv/
-env/
-venv/
-ENV/
-build/
-dist/
-*.egg-info/
-
-# Ruff & Pytest
-.ruff_cache/
 .pytest_cache/
+.ruff_cache/
+db.sqlite3*
 
-# Django / nanodjango
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-media/
-static-collected/
+# Node & Vite
+/node_modules
+/.vite
+/static/build
+/static-collected
 
-# Environment
+# Local environment
 .env
-.env.local
 
-# IDE & OS
-.vscode/
-.idea/
+# macOS
 .DS_Store
-Thumbs.db

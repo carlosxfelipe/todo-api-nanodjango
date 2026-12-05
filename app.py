@@ -1,37 +1,71 @@
-"""Single-file Todo API built with nanodjango, Django Ninja, and Scalar."""
+"""Single-file Todo API & Inertia React app built with nanodjango and Scalar."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import platform
 import time
 from enum import StrEnum
+from html import escape
+from pathlib import Path
 
+from django.contrib import messages
 from django.db import connection, models
 from django.db.models.signals import post_migrate
 from django.dispatch import receiver
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseNotFound
 from django.shortcuts import redirect
+from django.views.decorators.http import require_http_methods
 from nanodjango import Django
 
+BASE_DIR = Path(__file__).resolve().parent
+STATIC_BUILD_DIR = BASE_DIR / "static" / "build"
+MANIFEST_PATH = STATIC_BUILD_DIR / "manifest.json"
 STARTED_AT = time.monotonic()
+
+
+def _resolve_inertia_version() -> str:
+    """Return a cache-busting asset version for Inertia protocol checks."""
+    if os.getenv("VITE_DEV_SERVER"):
+        return "dev"
+    if MANIFEST_PATH.is_file():
+        return hashlib.sha256(MANIFEST_PATH.read_bytes()).hexdigest()[:12]
+    return "1.0"
+
 
 app = Django(
     DEBUG=os.getenv("DEBUG", "True").lower() in ("1", "true", "yes"),
     SECRET_KEY=os.getenv("SECRET_KEY", "django-insecure-nanodjango-dev-key"),
     ALLOWED_HOSTS=os.getenv("ALLOWED_HOSTS", "*").split(","),
-    EXTRA_APPS=["corsheaders"],
-    MIDDLEWARE=lambda m: ["corsheaders.middleware.CorsMiddleware"] + m,
+    EXTRA_APPS=["corsheaders", "inertia"],
+    MIDDLEWARE=lambda m: [
+        "corsheaders.middleware.CorsMiddleware",
+        *m,
+        "inertia.middleware.InertiaMiddleware",
+    ],
     CORS_ALLOW_ALL_ORIGINS=True,
+    INERTIA_LAYOUT="app.html",
+    INERTIA_VERSION=_resolve_inertia_version(),
     LANGUAGE_CODE="pt-br",
     TIME_ZONE="America/Fortaleza",
     USE_I18N=True,
     USE_TZ=True,
-    STATICFILES_DIRS=[],
+    STATICFILES_DIRS=[BASE_DIR / "static"],
+    WHITENOISE_USE_FINDERS=True,
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    },
 )
 
-# Django Ninja and Scalar read Django settings on import, so they must be
-# imported after `app = Django(...)` configures settings.
+# Django Ninja, Inertia, and Scalar read Django settings on import, so they
+# must be imported after `app = Django(...)` configures settings.
+from inertia import render as inertia_render  # noqa: E402
+from inertia import share as inertia_share  # noqa: E402
 from ninja import NinjaAPI, Path, Query, Schema, Status  # noqa: E402
 from pydantic import ConfigDict, Field  # noqa: E402
 from scalar_ninja import Layout, ScalarConfig, ScalarViewer, Theme  # noqa: E402
@@ -369,10 +403,177 @@ def ping(request):
     return HttpResponse("pong", content_type="text/plain; charset=utf-8")
 
 
+def _vite_head_tags() -> str:
+    """Build script and stylesheet tags for Vite dev server or built manifest."""
+    dev_server = os.getenv("VITE_DEV_SERVER", "").rstrip("/")
+    if dev_server:
+        safe_origin = escape(dev_server, quote=True)
+        refresh_url = f"{safe_origin}/@react-refresh"
+        client_url = f"{safe_origin}/@vite/client"
+        entry_url = f"{safe_origin}/resources/js/app.tsx"
+        return "\n        ".join(
+            [
+                '<script type="module">',
+                f'            import RefreshRuntime from "{refresh_url}";',
+                "            RefreshRuntime.injectIntoGlobalHook(window);",
+                "            window.$RefreshReg$ = () => {};",
+                "            window.$RefreshSig$ = () => (type) => type;",
+                "            window.__vite_plugin_react_preamble_installed__ = true;",
+                "        </script>",
+                f'<script type="module" src="{client_url}"></script>',
+                f'<script type="module" src="{entry_url}"></script>',
+            ]
+        )
+
+    if not MANIFEST_PATH.is_file():
+        return ""
+
+    manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    entry = manifest.get("resources/js/app.tsx")
+    if not isinstance(entry, dict):
+        return ""
+
+    tags: list[str] = []
+    for css_file in entry.get("css", []):
+        href = f"/static/build/{escape(css_file, quote=True)}"
+        tags.append(f'<link rel="stylesheet" href="{href}">')
+    js_file = entry.get("file")
+    if isinstance(js_file, str):
+        src = f"/static/build/{escape(js_file, quote=True)}"
+        tags.append(f'<script type="module" src="{src}"></script>')
+    return "\n        ".join(tags)
+
+
+def _serialize_todo(todo: Todo) -> dict[str, object]:
+    """Serialize a Todo model instance for Inertia page props."""
+    return {
+        "id": todo.id,
+        "title": todo.title,
+        "priority": todo.priority,
+        "done": todo.done,
+    }
+
+
+def _parse_web_payload(request) -> dict[str, object]:
+    """Parse JSON or form-encoded payloads sent by Inertia visits."""
+    if request.content_type == "application/json" and request.body:
+        data = json.loads(request.body.decode("utf-8"))
+        return data if isinstance(data, dict) else {}
+    return dict(request.POST.items())
+
+
+def _validate_title(value: object) -> tuple[str | None, str | None]:
+    if not isinstance(value, str) or not value.strip():
+        return None, "Title is required."
+    title = value.strip()
+    if len(title) < 3:
+        return None, "Title must be at least 3 characters."
+    if len(title) > 255:
+        return None, "Title must be at most 255 characters."
+    return title, None
+
+
+def _validate_priority(value: object) -> tuple[str | None, str | None]:
+    allowed = {choice.value for choice in Priority}
+    if not isinstance(value, str) or value not in allowed:
+        return None, "Priority must be low, normal, or high."
+    return value, None
+
+
 @app.route("")
-def root_redirect(request):
-    """Redirect root URL to Scalar API documentation."""
-    return redirect("/docs")
+@require_http_methods(["GET"])
+def todo_index(request):
+    """Render the Inertia React Todo page."""
+    errors = request.session.pop("_inertia_errors", None)
+    if isinstance(errors, dict) and errors:
+        inertia_share(request, errors=errors)
+
+    items = [_serialize_todo(todo) for todo in Todo.objects.order_by("-id")]
+    return inertia_render(
+        request,
+        "Todos/Index",
+        props={"todos": items},
+        template_data={"vite_head": _vite_head_tags()},
+    )
+
+
+@app.route("web/todos")
+@require_http_methods(["POST"])
+def todo_web_store(request):
+    """Create a todo from the Inertia frontend and redirect back with a flash toast."""
+    payload = _parse_web_payload(request)
+    errors: dict[str, str] = {}
+
+    title, title_err = _validate_title(payload.get("title"))
+    if title_err:
+        errors["title"] = title_err
+
+    raw_priority = payload.get("priority")
+    if raw_priority is None or raw_priority == "":
+        priority = Priority.NORMAL.value
+    else:
+        priority, priority_err = _validate_priority(raw_priority)
+        if priority_err:
+            errors["priority"] = priority_err
+
+    if errors:
+        request.session["_inertia_errors"] = errors
+        return redirect("/")
+
+    Todo.objects.create(title=title, priority=priority, done=False)
+    messages.success(request, "Task created.")
+    return redirect("/")
+
+
+@app.route("web/todos/<int:todo_id>")
+@require_http_methods(["PATCH", "DELETE"])
+def todo_web_item(request, todo_id: int):
+    """Update or delete a todo from the Inertia frontend and redirect back."""
+    todo = _get_todo_or_none(todo_id)
+    if todo is None:
+        return HttpResponseNotFound("Todo not found")
+
+    if request.method == "DELETE":
+        todo.delete()
+        messages.success(request, "Task deleted.")
+        return redirect("/")
+
+    payload = _parse_web_payload(request)
+    errors: dict[str, str] = {}
+    changed = False
+
+    if "title" in payload:
+        title, title_err = _validate_title(payload.get("title"))
+        if title_err:
+            errors["title"] = title_err
+        elif title is not None:
+            todo.title = title
+            changed = True
+
+    if "priority" in payload:
+        priority, priority_err = _validate_priority(payload.get("priority"))
+        if priority_err:
+            errors["priority"] = priority_err
+        elif priority is not None:
+            todo.priority = priority
+            changed = True
+
+    if "done" in payload:
+        done = payload.get("done")
+        if isinstance(done, bool):
+            todo.done = done
+            changed = True
+        else:
+            errors["done"] = "Done must be a boolean."
+
+    if errors:
+        request.session["_inertia_errors"] = errors
+        return redirect("/")
+
+    if changed:
+        todo.save()
+    messages.success(request, "Task updated.")
+    return redirect("/")
 
 
 app.route("", include=api.urls)
