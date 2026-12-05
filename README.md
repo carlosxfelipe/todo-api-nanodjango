@@ -1,30 +1,60 @@
 # Todo API — nanodjango + Django Ninja + Scalar + UV
 
-API de Todos em arquivo único (`app.py`) construída com **nanodjango**, **Django Ninja**, **Scalar**, **Django CORS Headers** e **UV** (Python 3.14), espelhando 1:1 as rotas e contratos do exemplo em `backend/gota`.
+API de Todos em arquivo único (`app.py`) construída com **nanodjango**, **Django Ninja**, **Scalar**, **Django CORS Headers** e **UV** (Python 3.14).
+
+## Pré-requisitos
+
+É necessário ter o **UV** instalado na máquina. Caso ainda não tenha:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
 ## Estrutura
 
-- `app.py` — Aplicação single-file completa (configuração Django, model `Todo` com `@app.admin`, seed via `post_migrate`, schemas Pydantic/Ninja, rotas `/todos`, `/health`, `/ping`, `/docs`, `/openapi.json` e redirect `/ -> /docs`).
-- `migrations/` — Migrações geradas automaticamente pelo Django/nanodjango.
+- `app.py` — Aplicação single-file completa (configuração Django, model `Todo` com `@app.admin`, seed inicial via `post_migrate`, schemas Pydantic/Ninja, rotas `/todos`, `/health`, `/ping`, `/docs`, `/openapi.json` e redirect `/` → `/docs`).
+- `migrations/` — Migrações geradas pelo Django/nanodjango.
 - `tests/test_api.py` — Testes automatizados cobrindo todas as rotas, filtros, validações e códigos HTTP.
+- `run.sh` — Script para liberar a porta `3000` (se estiver ocupada) e subir o servidor.
+- `fmt.sh` — Script de formatação e lint (`ruff` e `shfmt`).
 
 ## Como rodar
 
+1. Instale as dependências e crie o ambiente virtual com o UV:
+
 ```bash
-# Libera a porta 3000 se estiver ocupada e sobe o servidor (recomendado)
+uv sync
+```
+
+2. Inicie o projeto com o script auxiliar (ele libera a porta `3000` caso esteja em uso e sobe o servidor):
+
+```bash
 ./run.sh
+```
 
-# Modo desenvolvimento (roda makemigrations, migrate, cria superuser na 1ª vez e sobe na porta 3000)
+> Na primeira execução em modo de desenvolvimento, o `nanodjango` aplica as migrações, popula os itens iniciais e cria automaticamente um superusuário para o `/admin/`.
+
+### Outras formas de executar
+
+Diretamente via Python:
+
+```bash
 uv run python app.py
+```
 
-# Ou explicitamente via CLI do nanodjango
+Explicitamente pela CLI do `nanodjango`:
+
+```bash
 uv run nanodjango run app.py 0.0.0.0:3000
+```
 
-# Ou em modo produção (gunicorn)
+Em modo produção (Gunicorn):
+
+```bash
 uv run nanodjango serve app.py 0.0.0.0:3000
 ```
 
-## Endpoints (1:1 com `backend/gota`)
+## Endpoints
 
 - `GET /` — Redireciona (`302`) para `/docs`
 - `GET /docs` — Documentação interativa **Scalar** (layout `classic`)
@@ -37,22 +67,40 @@ uv run nanodjango serve app.py 0.0.0.0:3000
 - `DELETE /todos/{id}` — Remove um todo (`204`)
 - `GET /health` — Status de saúde, uptime e versão do Python
 - `GET /ping` — Resposta `text/plain` (`pong`)
-- `GET /admin/` — Django Admin (extra do `nanodjango` com o model `Todo` registrado)
+- `GET /admin/` — Django Admin com o model `Todo` registrado
 
-## Comandos úteis do nanodjango & qualidade
+## Comandos úteis
+
+Rodar os testes:
 
 ```bash
-# Gerar / aplicar migrações manualmente
-uv run nanodjango manage app.py makemigrations app
-uv run nanodjango manage app.py migrate
+uv run pytest -v
+```
 
-# Checagem do Django
-uv run nanodjango manage app.py check
+Formatar e validar código e scripts:
 
-# Converter o script único para um projeto Django completo (opcional)
-uv run nanodjango convert app.py ./exported_site --name=todo_site
-
-# Testes, lint e formatação
-uv run pytest
+```bash
 ./fmt.sh
+```
+
+Checagem do Django:
+
+```bash
+uv run nanodjango manage app.py check
+```
+
+Gerar e aplicar migrações manualmente:
+
+```bash
+uv run nanodjango manage app.py makemigrations app
+```
+
+```bash
+uv run nanodjango manage app.py migrate
+```
+
+Converter o script único para um projeto Django completo:
+
+```bash
+uv run nanodjango convert app.py ./exported_site --name=todo_site
 ```
