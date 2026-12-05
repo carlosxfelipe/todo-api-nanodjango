@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
     BookOpenIcon,
     ListTodoIcon,
+    MonitorIcon,
     MoonIcon,
     PencilIcon,
     PlusIcon,
@@ -33,6 +34,13 @@ interface FlashMessageEntry {
 
 type StatusFilter = 'all' | 'pending' | 'completed';
 type PriorityFilter = 'all' | Priority;
+type ThemeMode = 'light' | 'dark' | 'system';
+
+const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof SunIcon }> = [
+    { value: 'light', label: 'Claro', icon: SunIcon },
+    { value: 'dark', label: 'Escuro', icon: MoonIcon },
+    { value: 'system', label: 'Sistema', icon: MonitorIcon },
+];
 
 const PRIORITY_LABELS: Record<Priority, string> = {
     low: 'Baixa',
@@ -52,7 +60,11 @@ export default function Index({ todos }: TodosPageProps) {
               ? (flash.messages[flash.messages.length - 1]?.message ?? null)
               : null;
 
-    const [dark, setDark] = useState(false);
+    const [theme, setTheme] = useState<ThemeMode>(() => {
+        if (typeof window === 'undefined') return 'system';
+        const stored = window.localStorage.getItem('theme');
+        return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+    });
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
     const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all');
     const [search, setSearch] = useState('');
@@ -76,12 +88,19 @@ export default function Index({ todos }: TodosPageProps) {
     });
 
     useEffect(() => {
-        const stored = window.localStorage.getItem('theme');
-        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        const isDark = stored === 'dark' || (stored === null && prefersDark);
-        setDark(isDark);
-        document.documentElement.classList.toggle('dark', isDark);
-    }, []);
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const applyTheme = () => {
+            const isDark = theme === 'dark' || (theme === 'system' && mediaQuery.matches);
+            document.documentElement.classList.toggle('dark', isDark);
+        };
+
+        applyTheme();
+        window.localStorage.setItem('theme', theme);
+
+        if (theme !== 'system') return;
+        mediaQuery.addEventListener('change', applyTheme);
+        return () => mediaQuery.removeEventListener('change', applyTheme);
+    }, [theme]);
 
     useEffect(() => {
         if (!flashMessage) return;
@@ -89,13 +108,6 @@ export default function Index({ todos }: TodosPageProps) {
         const timer = window.setTimeout(() => setVisibleToast(null), 3200);
         return () => window.clearTimeout(timer);
     }, [flash, flashMessage]);
-
-    const toggleTheme = () => {
-        const next = !dark;
-        setDark(next);
-        document.documentElement.classList.toggle('dark', next);
-        window.localStorage.setItem('theme', next ? 'dark' : 'light');
-    };
 
     const stats = useMemo(() => {
         const completed = todos.filter((todo) => todo.done).length;
@@ -194,15 +206,35 @@ export default function Index({ todos }: TodosPageProps) {
                                 <BookOpenIcon className="size-3.5" />
                                 <span>API Docs</span>
                             </a>
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                className="size-8"
-                                onClick={toggleTheme}
-                                aria-label={dark ? 'Ativar modo claro' : 'Ativar modo escuro'}
+                            <div
+                                role="radiogroup"
+                                aria-label="Tema da interface"
+                                className="inline-flex items-center rounded-lg border bg-muted p-0.5"
                             >
-                                {dark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
-                            </Button>
+                                {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
+                                    const active = theme === value;
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={active}
+                                            aria-label={`Tema ${label}`}
+                                            title={label}
+                                            onClick={() => setTheme(value)}
+                                            className={cn(
+                                                'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-all',
+                                                active
+                                                    ? 'bg-background text-foreground shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground',
+                                            )}
+                                        >
+                                            <Icon className="size-3.5" />
+                                            <span className="hidden sm:inline">{label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 </header>

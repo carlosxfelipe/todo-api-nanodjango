@@ -4,7 +4,7 @@ API REST e aplicação web de gerenciamento de tarefas (**Todo API**) em arquivo
 
 ## Interface Web (Inertia + React) e Documentação (Scalar)
 
-- **Frontend Inertia + React + Tailwind**: servido diretamente na rota raiz `GET /` via [`inertia-django`](https://github.com/inertiajs/inertia-django) + template [`templates/app.html`](templates/app.html), utilizando os mesmos componentes UI e experiência dos projetos **Laravel for Go** e **Laravel for Rust**, com CSRF nativo do Django e notificações flash via `django.contrib.messages`.
+- **Frontend Inertia + React + Tailwind**: servido diretamente na rota raiz `GET /` via [`inertia-django`](https://github.com/inertiajs/inertia-django) + template [`templates/app.html`](templates/app.html), com componentes UI em React, tema claro/escuro, proteção CSRF nativa do Django e notificações flash via `django.contrib.messages`.
 - **Pipeline Vite (dev e produção)**:
   - Em desenvolvimento (`npm run dev`), o servidor Django carrega os módulos com HMR diretamente do Vite (`VITE_DEV_SERVER=http://127.0.0.1:5173`).
   - Em produção ou execução direta (`npm run build` + `./run.sh`), [`app.py`](app.py) lê `static/build/manifest.json` e serve os assets estáticos compilados via Django/WhiteNoise.
@@ -121,7 +121,7 @@ npm run build
 - [`migrations/`](migrations) — Migrações geradas pelo Django/nanodjango.
 - [`tests/test_api.py`](tests/test_api.py) — Testes integrados cobrindo API REST, Inertia/CSRF/flash, Scalar e endpoints de sistema.
 - [`run.sh`](run.sh) — Libera a porta `3000` (se ocupada) e inicia o servidor.
-- [`fmt.sh`](fmt.sh) — Formatação e lint (`ruff` e `shfmt`).
+- [`fmt.sh`](fmt.sh) — Lint e formatação de Python (`ruff`), e formatação de JS/TS/TSX/CSS/Markdown (`prettier`) e shell scripts (`shfmt`).
 
 Comandos úteis do `nanodjango`:
 

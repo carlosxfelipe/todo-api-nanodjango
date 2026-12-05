@@ -5,6 +5,14 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
+        <script>
+            (() => {
+                const stored = window.localStorage.getItem('theme');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const isDark = stored === 'dark' || ((stored === null || stored === 'system') && prefersDark);
+                document.documentElement.classList.toggle('dark', isDark);
+            })();
+        </script>
         {{ vite_head|safe }}
     </head>
     <body class="antialiased">
