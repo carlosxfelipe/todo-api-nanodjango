@@ -48,10 +48,9 @@ npm install
 npm run dev
 ```
 
-- **Apenas servidor HTTP/API** (compile os assets do frontend antes de acessar `/`):
+- **Apenas servidor HTTP/API** (o `./run.sh` verifica e compila automaticamente os assets em `static/build/` caso faltem ou estejam desatualizados):
 
 ```bash
-npm run build
 ./run.sh
 ```
 
@@ -120,7 +119,7 @@ npm run build
 - [`resources/`](resources) — Código-fonte frontend (`resources/js/`, `resources/css/app.css`).
 - [`migrations/`](migrations) — Migrações geradas pelo Django/nanodjango.
 - [`tests/test_api.py`](tests/test_api.py) — Testes integrados cobrindo API REST, Inertia/CSRF/flash, Scalar e endpoints de sistema.
-- [`run.sh`](run.sh) — Libera a porta `3000` (se ocupada) e inicia o servidor.
+- [`run.sh`](run.sh) — Libera a porta `3000` (se ocupada), garante o build do frontend (quando necessário) e inicia o servidor.
 - [`fmt.sh`](fmt.sh) — Lint e formatação de Python (`ruff`), e formatação de JS/TS/TSX/CSS/Markdown (`prettier`) e shell scripts (`shfmt`).
 
 Comandos úteis do `nanodjango`:
@@ -130,3 +129,7 @@ uv run nanodjango manage app.py makemigrations app
 uv run nanodjango manage app.py migrate
 uv run nanodjango convert app.py ./exported_site --name=todo_site
 ```
+
+## Licença
+
+Este projeto é open-source sob a licença [MIT](LICENSE.md).

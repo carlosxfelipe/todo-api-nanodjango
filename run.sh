@@ -56,7 +56,39 @@ free_port() {
   echo "✅ Port $PORT is now free."
 }
 
+ensure_frontend_build() {
+  if [[ -n "${VITE_DEV_SERVER:-}" || ! -f "package.json" ]]; then
+    return 0
+  fi
+
+  local manifest="static/build/manifest.json"
+  local needs_build=0
+  if [[ ! -f "$manifest" ]]; then
+    needs_build=1
+  elif [[ -n "$(find resources vite.config.ts package.json -newer "$manifest" 2>/dev/null | head -n 1)" ]]; then
+    needs_build=1
+  fi
+
+  if [[ "$needs_build" -eq 0 ]]; then
+    return 0
+  fi
+
+  if ! command -v npm >/dev/null 2>&1; then
+    echo "⚠️  'npm' not found and frontend assets need building. Skipping build." >&2
+    return 0
+  fi
+
+  if [[ ! -d "node_modules" ]]; then
+    echo "📦 Installing frontend dependencies (npm install)..."
+    npm install
+  fi
+
+  echo "🏗️  Building frontend assets (npm run build)..."
+  npm run build
+}
+
 free_port
+ensure_frontend_build
 echo "🚀 Starting nanodjango Todo API on http://${HOST}:${PORT}..."
 if [[ $# -eq 0 ]]; then
   exec uv run python app.py run "${HOST}:${PORT}"
