@@ -1,0 +1,29 @@
+[project]
+name = "todo-api-nanodjango"
+version = "0.1.0"
+description = "Single-file Todo API built with nanodjango, Django Ninja, Scalar, and UV (1:1 port of backend/gota example)."
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "django-cors-headers>=4.9.0",
+    "nanodjango>=0.18.0",
+    "scalar-ninja>=0.7.1",
+]
+
+[dependency-groups]
+dev = [
+    "django-stubs>=6.1.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
