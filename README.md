@@ -128,8 +128,23 @@ Comandos úteis do `nanodjango`:
 ```bash
 uv run nanodjango manage app.py makemigrations app
 uv run nanodjango manage app.py migrate
+```
+
+### Convertendo para um projeto Django completo
+
+Caso o projeto cresça além do formato single-file, o `nanodjango` permite converter [`app.py`](app.py) automaticamente para a estrutura padrão de um projeto Django (`manage.py`, `models.py`, `views.py`, `urls.py`, `admin.py`, além de copiar `migrations/`, `templates/`, `static/` e o banco SQLite):
+
+```bash
 uv run nanodjango convert app.py ./exported_site --name=todo_site
 ```
+
+Opções disponíveis no comando `convert`:
+
+- `--name=<nome>`: define o nome do projeto passado ao `django-admin startproject` (padrão: `project`).
+- `--template=<caminho_ou_url>`: usa um template customizado de projeto Django.
+- `--delete`: remove o diretório de destino caso já exista antes de gerar o novo projeto.
+
+> Código auxiliar que não for mapeado automaticamente para os módulos padrão é preservado em `unused.py` para integração manual (veja a documentação oficial: [Converting to a full Django project](https://docs.nanodjango.dev/en/latest/convert/)).
 
 ## Licença
 
