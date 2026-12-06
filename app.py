@@ -250,11 +250,12 @@ def _get_todo_or_none(todo_id: int) -> Todo | None:
 api = NinjaAPI(
     title="Nanodjango Todo API",
     version="1.0.0",
+    urls_namespace="api-v1",
     description="Simple API for managing todo items.",
     docs=ScalarViewer(
         ScalarConfig(
             title="Nanodjango Todo API",
-            openapi_url="/openapi.json",
+            openapi_url="/api/v1/openapi.json",
             layout=Layout.CLASSIC,
             theme=Theme.DEFAULT,
         )
@@ -576,7 +577,14 @@ def todo_web_item(request, todo_id: int):
     return redirect("/")
 
 
-app.route("", include=api.urls)
+@app.route("docs")
+@require_http_methods(["GET"])
+def docs_redirect(request):
+    """Redirect root /docs to the versioned v1 API documentation."""
+    return redirect("/api/v1/docs")
+
+
+app.route("api/v1/", include=api.urls)
 
 
 if __name__ == "__main__":

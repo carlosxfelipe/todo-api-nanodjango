@@ -128,48 +128,54 @@ def test_inertia_web_todo_crud_and_validation(client: Client):
 
 
 def test_scalar_docs_and_openapi(client: Client):
-    docs_resp = client.get("/docs")
+    redirect_resp = client.get("/docs")
+    assert redirect_resp.status_code == 302
+    assert redirect_resp["Location"] == "/api/v1/docs"
+
+    docs_resp = client.get("/api/v1/docs")
     assert docs_resp.status_code == 200
     body = docs_resp.content.decode("utf-8")
     assert "Scalar.createApiReference" in body
-    assert "/openapi.json" in body
+    assert "/api/v1/openapi.json" in body
 
-    openapi_resp = client.get("/openapi.json")
+    openapi_resp = client.get("/api/v1/openapi.json")
     assert openapi_resp.status_code == 200
     spec = openapi_resp.json()
     assert spec["info"]["title"] == "Nanodjango Todo API"
-    assert "/todos" in spec["paths"]
-    assert "/todos/{todo_id}" in spec["paths"]
-    assert "/health" in spec["paths"]
-    assert "/ping" in spec["paths"]
+    assert "/api/v1/todos" in spec["paths"]
+    assert "/api/v1/todos/{todo_id}" in spec["paths"]
+    assert "/api/v1/health" in spec["paths"]
+    assert "/api/v1/ping" in spec["paths"]
 
 
 def test_system_endpoints(client: Client):
-    health_resp = client.get("/health")
+    health_resp = client.get("/api/v1/health")
     assert health_resp.status_code == 200
     health_data = health_resp.json()
     assert health_data["status"] == "ok"
     assert isinstance(health_data["uptimeSeconds"], int)
     assert isinstance(health_data["pythonVersion"], str)
 
-    ping_resp = client.get("/ping")
+    ping_resp = client.get("/api/v1/ping")
     assert ping_resp.status_code == 200
     assert ping_resp["Content-Type"].startswith("text/plain")
     assert ping_resp.content.decode("utf-8") == "pong"
 
 
 def test_seeded_todos_and_filters(client: Client):
-    all_resp = client.get("/todos")
+    assert client.get("/todos").status_code == 404
+
+    all_resp = client.get("/api/v1/todos")
     assert all_resp.status_code == 200
     items = all_resp.json()
     assert len(items) == 3
     assert items[0]["title"] == "Update README badges"
 
-    done_resp = client.get("/todos", {"done": "true"})
+    done_resp = client.get("/api/v1/todos", {"done": "true"})
     assert done_resp.status_code == 200
     assert [item["title"] for item in done_resp.json()] == ["Update README badges"]
 
-    high_resp = client.get("/todos", {"priority": "high"})
+    high_resp = client.get("/api/v1/todos", {"priority": "high"})
     assert high_resp.status_code == 200
     assert [item["title"] for item in high_resp.json()] == ["Deploy release v2.0"]
 
@@ -177,7 +183,7 @@ def test_seeded_todos_and_filters(client: Client):
 def test_todo_crud_lifecycle(client: Client):
     # Create (201)
     create_resp = client.post(
-        "/todos",
+        "/api/v1/todos",
         data=json.dumps({"title": "Write nanodjango tests"}),
         content_type="application/json",
     )
@@ -189,13 +195,13 @@ def test_todo_crud_lifecycle(client: Client):
     todo_id = created["id"]
 
     # Get by ID (200)
-    get_resp = client.get(f"/todos/{todo_id}")
+    get_resp = client.get(f"/api/v1/todos/{todo_id}")
     assert get_resp.status_code == 200
     assert get_resp.json()["id"] == todo_id
 
     # Replace via PUT (200)
     put_resp = client.put(
-        f"/todos/{todo_id}",
+        f"/api/v1/todos/{todo_id}",
         data=json.dumps(
             {
                 "title": "Write full nanodjango tests",
@@ -215,7 +221,7 @@ def test_todo_crud_lifecycle(client: Client):
 
     # Partial update via PATCH (200)
     patch_resp = client.patch(
-        f"/todos/{todo_id}",
+        f"/api/v1/todos/{todo_id}",
         data=json.dumps({"done": False}),
         content_type="application/json",
     )
@@ -228,12 +234,12 @@ def test_todo_crud_lifecycle(client: Client):
     }
 
     # Delete (204)
-    del_resp = client.delete(f"/todos/{todo_id}")
+    del_resp = client.delete(f"/api/v1/todos/{todo_id}")
     assert del_resp.status_code == 204
     assert del_resp.content == b""
 
     # Get deleted -> 404
-    missing_resp = client.get(f"/todos/{todo_id}")
+    missing_resp = client.get(f"/api/v1/todos/{todo_id}")
     assert missing_resp.status_code == 404
     assert missing_resp.json() == {"error": "Todo not found", "status": 404}
 
@@ -241,7 +247,7 @@ def test_todo_crud_lifecycle(client: Client):
 def test_validation_rejects_unknown_fields_and_invalid_payloads(client: Client):
     # Unknown field rejected (DisallowUnknownFields parity)
     extra_resp = client.post(
-        "/todos",
+        "/api/v1/todos",
         data=json.dumps({"title": "Valid title", "unknownField": 123}),
         content_type="application/json",
     )
@@ -249,12 +255,12 @@ def test_validation_rejects_unknown_fields_and_invalid_payloads(client: Client):
 
     # Short title rejected
     short_resp = client.post(
-        "/todos",
+        "/api/v1/todos",
         data=json.dumps({"title": "ab"}),
         content_type="application/json",
     )
     assert short_resp.status_code == 422
 
     # Invalid priority rejected
-    bad_prio_resp = client.get("/todos", {"priority": "urgent"})
+    bad_prio_resp = client.get("/api/v1/todos", {"priority": "urgent"})
     assert bad_prio_resp.status_code == 422

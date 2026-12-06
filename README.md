@@ -8,7 +8,7 @@ API REST e aplicação web de gerenciamento de tarefas (**Todo API**) em arquivo
 - **Pipeline Vite (dev e produção)**:
   - Em desenvolvimento (`npm run dev`), o servidor Django carrega os módulos com HMR diretamente do Vite (`VITE_DEV_SERVER=http://127.0.0.1:5173`).
   - Em produção ou execução direta (`npm run build` + `./run.sh`), [`app.py`](app.py) lê `static/build/manifest.json` e serve os assets estáticos compilados via Django/WhiteNoise.
-- **Documentação interativa com Scalar**: servida em `/docs` (`scalar-ninja`, layout `classic`) com especificação OpenAPI em `/openapi.json` gerada automaticamente pelo **Django Ninja**.
+- **Documentação interativa com Scalar**: servida em `/api/v1/docs` (`scalar-ninja`, layout `classic`) com especificação OpenAPI em `/api/v1/openapi.json` gerada automaticamente pelo **Django Ninja**, enquanto `/docs` redireciona (`302`) para `/api/v1/docs`.
 
 ## Pré-requisitos
 
@@ -66,29 +66,32 @@ uv run nanodjango serve app.py 0.0.0.0:3000
 Com a aplicação em execução:
 
 - **Frontend (Inertia + React)**: `http://localhost:3000/`
-- **Documentação interativa (Scalar)**: `http://localhost:3000/docs`
-- **OpenAPI JSON**: `http://localhost:3000/openapi.json`
+- **Documentação interativa (Scalar)**: `http://localhost:3000/api/v1/docs` (ou `http://localhost:3000/docs`)
+- **OpenAPI JSON**: `http://localhost:3000/api/v1/openapi.json`
 - **Django Admin**: `http://localhost:3000/admin/`
 
 ## Rotas disponíveis
 
 ### Documentação (Scalar & OpenAPI)
 
-| Método | Rota            | Descrição                                      |
-| ------ | --------------- | ---------------------------------------------- |
-| `GET`  | `/docs`         | Interface interativa do Scalar                 |
-| `GET`  | `/openapi.json` | Especificação OpenAPI gerada pelo Django Ninja |
+| Método | Rota                   | Descrição                                            |
+| ------ | ---------------------- | ---------------------------------------------------- |
+| `GET`  | `/docs`                | Redireciona (`302`) para `/api/v1/docs`              |
+| `GET`  | `/api/v1/docs`         | Interface interativa do Scalar                       |
+| `GET`  | `/api/v1/openapi.json` | Especificação OpenAPI da v1 gerada pelo Django Ninja |
 
-### API REST
+### API v1 (`/api/v1`)
 
-| Método   | Rota               | Descrição                                                                           |
-| -------- | ------------------ | ----------------------------------------------------------------------------------- |
-| `GET`    | `/todos`           | Lista todos os itens (filtros opcionais: `done`, `priority`)                        |
-| `POST`   | `/todos`           | Cria um novo item (`title` ≥ 3 chars; `priority` opcional: `low`, `normal`, `high`) |
-| `GET`    | `/todos/{todo_id}` | Busca um item pelo ID (`404` se não existir)                                        |
-| `PUT`    | `/todos/{todo_id}` | Substitui um item completo (`title`, `priority`, `done`)                            |
-| `PATCH`  | `/todos/{todo_id}` | Atualiza parcialmente um item (`title`, `priority`, `done`)                         |
-| `DELETE` | `/todos/{todo_id}` | Remove um item (`204 No Content`)                                                   |
+| Método   | Rota                      | Descrição                                                                           |
+| -------- | ------------------------- | ----------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/todos`           | Lista todos os itens (filtros opcionais: `done`, `priority`)                        |
+| `POST`   | `/api/v1/todos`           | Cria um novo item (`title` ≥ 3 chars; `priority` opcional: `low`, `normal`, `high`) |
+| `GET`    | `/api/v1/todos/{todo_id}` | Busca um item pelo ID (`404` se não existir)                                        |
+| `PUT`    | `/api/v1/todos/{todo_id}` | Substitui um item completo (`title`, `priority`, `done`)                            |
+| `PATCH`  | `/api/v1/todos/{todo_id}` | Atualiza parcialmente um item (`title`, `priority`, `done`)                         |
+| `DELETE` | `/api/v1/todos/{todo_id}` | Remove um item (`204 No Content`)                                                   |
+| `GET`    | `/api/v1/health`          | Health check da aplicação, uptime e versão do Python                                |
+| `GET`    | `/api/v1/ping`            | Resposta `text/plain` (`pong`)                                                      |
 
 ### Web & Sistema
 
@@ -98,8 +101,6 @@ Com a aplicação em execução:
 | `POST`   | `/web/todos`           | Cria uma tarefa via Inertia e redireciona com flash message     |
 | `PATCH`  | `/web/todos/{todo_id}` | Atualiza uma tarefa via Inertia e redireciona com flash message |
 | `DELETE` | `/web/todos/{todo_id}` | Remove uma tarefa via Inertia e redireciona com flash message   |
-| `GET`    | `/health`              | Health check da aplicação, uptime e versão do Python            |
-| `GET`    | `/ping`                | Resposta `text/plain` (`pong`)                                  |
 | `GET`    | `/admin/`              | Django Admin com o model `Todo` registrado                      |
 
 ## Testes e verificação

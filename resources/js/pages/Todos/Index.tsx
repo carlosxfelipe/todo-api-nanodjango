@@ -198,7 +198,7 @@ export default function Index({ todos }: TodosPageProps) {
 
                         <div className="flex items-center gap-2">
                             <a
-                                href="/docs"
+                                href="/api/v1/docs"
                                 target="_blank"
                                 rel="noreferrer"
                                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
